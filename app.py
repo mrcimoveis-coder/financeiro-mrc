@@ -59,6 +59,9 @@ from finance_core import (
     suggest_next_year_forecast,
     variance,
     withdrawal_summary,
+    withdrawal_kind,
+    reconcile_withdrawals,
+    WITHDRAWAL_FIELDS,
 )
 
 
@@ -105,6 +108,7 @@ GOAL_HEADERS = [
 WITHDRAWAL_HEADERS = [
     "Competência", "Pró-labore (R$)", "Retirada de Lucros (R$)",
     "Retirada Adicional (R$)", "Observação", "Atualizado Em",
+    "Ajuste Manual Pró-labore (R$)", "Ajuste Manual Lucros (R$)", "Ajuste Manual Adicional (R$)",
 ]
 CORRECTION_LOG_HEADERS = [
     "Corrigido Em", "Usuário", "Origem", "Linha", "ID", "Tipo",
@@ -1041,7 +1045,21 @@ ensure_withdrawal_year(ws_withdrawals, 2026)
 ensure_initial_adjustment_rows(ws_loan_marcos, ws_loan_torre, ws_partner_settlements)
 works = normalize_works(load_records(ws_works))
 sales = normalize_sales(load_records(ws_sales))
-withdrawals = normalize_withdrawals(load_records(ws_withdrawals))
+withdrawal_records = load_records(ws_withdrawals)
+withdrawal_sources = pd.concat([history_launches, launches], ignore_index=True)
+reconciled_records = reconcile_withdrawals(withdrawal_records, withdrawal_sources)
+withdrawal_changes = []
+for row_number, (original, reconciled) in enumerate(zip(withdrawal_records, reconciled_records), start=2):
+    updates = {
+        field: reconciled[field]
+        for fields in WITHDRAWAL_FIELDS.values() for field in fields
+        if reconciled.get(field) != original.get(field)
+    }
+    if updates:
+        updates["Atualizado Em"] = datetime.now().strftime("%d/%m/%Y %H:%M")
+        withdrawal_changes.append((row_number, updates))
+batch_update_rows(ws_withdrawals, withdrawal_changes)
+withdrawals = normalize_withdrawals(reconciled_records)
 partner_records = load_records(ws_partner_settlements)
 property_reservation_records = load_records(ws_property_reservations)
 works_payable = construction_payables(works)
@@ -2562,8 +2580,8 @@ with tab_sales:
 with tab_withdrawals:
     st.subheader(f"Retiradas dos sócios em {selected_year}")
     st.caption(
-        "Registre aqui pró-labore, distribuição de lucros e retiradas adicionais por mês. "
-        "Este controle é histórico e não altera novamente o saldo bancário nem a projeção."
+        "As baixas de pró-labore e retiradas alimentam automaticamente o mês de competência. "
+        "Os valores históricos manuais são preservados como ajustes. Editar um total altera o ajuste manual."
     )
     ensure_withdrawal_year(ws_withdrawals, selected_year)
     selected_withdrawals = normalize_withdrawals(load_records(ws_withdrawals))
@@ -2599,14 +2617,28 @@ with tab_withdrawals:
     if st.button("Salvar retiradas", type="primary"):
         now = datetime.now().strftime("%d/%m/%Y %H:%M")
         withdrawal_changes = []
+        saved_records = load_records(ws_withdrawals)
+        original_rows = withdrawals_editor_source.set_index("sheet_row")
         for _, row in edited_withdrawals.iterrows():
-            withdrawal_changes.append((int(row["sheet_row"]), {
-                "Pró-labore (R$)": format_brl(float(row["Pró-labore"])),
-                "Retirada de Lucros (R$)": format_brl(float(row["Retirada de lucros"])),
-                "Retirada Adicional (R$)": format_brl(float(row["Retirada adicional"])),
-                "Observação": str(row["Observação"]).strip(),
-                "Atualizado Em": now,
-            }))
+            row_number = int(row["sheet_row"])
+            original_row = original_rows.loc[row_number]
+            record = saved_records[row_number - 2]
+            updates = {}
+            for label, kind in (
+                ("Pró-labore", "pro_labore"),
+                ("Retirada de lucros", "lucros"),
+                ("Retirada adicional", "adicional"),
+            ):
+                difference = float(row[label]) - float(original_row[label])
+                if abs(difference) > 0.005:
+                    total_field, adjustment_field = WITHDRAWAL_FIELDS[kind]
+                    updates[total_field] = format_brl(float(row[label]))
+                    updates[adjustment_field] = format_brl(parse_money(record.get(adjustment_field)) + difference)
+            if str(row["Observação"]).strip() != str(original_row["Observação"]).strip():
+                updates["Observação"] = str(row["Observação"]).strip()
+            if updates:
+                updates["Atualizado Em"] = now
+                withdrawal_changes.append((row_number, updates))
         batch_update_rows(ws_withdrawals, withdrawal_changes)
         st.success("Retiradas atualizadas.")
         st.rerun()
@@ -3426,13 +3458,10 @@ with tab_analysis:
         if kind == "Despesa" and metric == "Realizado" and not withdrawals.empty:
             st.caption("Pró-labore e retiradas realizados vêm do controle de sócios, como no Resumo.")
             cutoff = detail["competencia"].dt.month.le(withdrawal_month_limit)
-            categories = detail["categoria"].map(normalize_label)
-            descriptions = detail["historico"].map(normalize_label)
-            partner_entries = (
-                categories.isin({"pro-labore", "pro labore", "retirada", "retirada adicional"})
-                | detail["natureza"].map(is_profit_withdrawal_nature)
-                | descriptions.str.match(r"^(pro[- ]labore|retirada[s]? (de lucro|de socio|socio|lucro|adiciona))")
-            )
+            partner_entries = detail.apply(
+                lambda row: bool(withdrawal_kind(row["categoria"], row["historico"], row["natureza"])),
+                axis=1,
+            ).astype(bool)
             # The partner ledger owns these realized amounts in the same period as the summary.
             detail = detail.loc[~(cutoff & partner_entries)]
             if withdrawal_month_limit:

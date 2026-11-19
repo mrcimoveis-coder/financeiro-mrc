@@ -421,6 +421,65 @@ def sales_pending_forecast(sales: pd.DataFrame, year: int, reference_date: date)
     return months.drop(columns=["vendas_a_receber"]).merge(grouped, on="competencia", how="left").fillna(0.0)
 
 
+
+WITHDRAWAL_FIELDS = {
+    "pro_labore": ("Pró-labore (R$)", "Ajuste Manual Pró-labore (R$)"),
+    "lucros": ("Retirada de Lucros (R$)", "Ajuste Manual Lucros (R$)"),
+    "adicional": ("Retirada Adicional (R$)", "Ajuste Manual Adicional (R$)"),
+}
+
+
+def withdrawal_kind(category, description, nature):
+    """Classify partner payments while keeping payroll taxes out."""
+    category = normalize_label(category)
+    description = re.sub(r"^\d+\s*[-.]\s*", "", normalize_label(description))
+    nature = normalize_label(nature)
+    if category in {"impostos", "banco"} or re.search(r"\b(inss|gps|imposto)\b", description):
+        return ""
+    if category in {"pro-labore", "pro labore"} or description.startswith(("pro-labore", "pro labore")):
+        return "pro_labore"
+    if description in {"retirada socios", "retirada de socios"}:
+        return "pro_labore"
+    # The recurring name used by MRC includes "ADICIONAIS", but the whole payment is profit.
+    if "lucro" in description or "lucro" in nature:
+        return "lucros"
+    if category == "retirada adicional" or "adiciona" in description:
+        return "adicional"
+    if category == "retirada" or is_profit_withdrawal_nature(nature):
+        return "lucros"
+    return ""
+
+
+def reconcile_withdrawals(records, launches):
+    """Recalculate totals from source payments plus persisted manual adjustments."""
+    automatic = {}
+    if not launches.empty:
+        for _, launch in launches.iterrows():
+            if launch["tipo"] != "Despesa" or launch["status"] == "Cancelado" or pd.isna(launch["competencia"]):
+                continue
+            kind = withdrawal_kind(launch["categoria"], launch["historico"], launch["natureza"])
+            if kind:
+                key = (launch["competencia"].strftime("%m/%Y"), kind)
+                automatic[key] = automatic.get(key, 0.0) + float(launch["realizado"])
+    result = []
+    for record in records:
+        updated = dict(record)
+        competence = month_start(record.get("Competência"))
+        if pd.isna(competence):
+            result.append(updated)
+            continue
+        for kind, (total_field, adjustment_field) in WITHDRAWAL_FIELDS.items():
+            realized = automatic.get((competence.strftime("%m/%Y"), kind), 0.0)
+            raw_adjustment = str(record.get(adjustment_field) or "").strip()
+            adjustment = parse_money(raw_adjustment) if raw_adjustment else max(
+                parse_money(record.get(total_field)) - realized, 0.0
+            )
+            updated[adjustment_field] = format_brl(adjustment)
+            updated[total_field] = format_brl(realized + adjustment)
+        result.append(updated)
+    return result
+
+
 def normalize_withdrawals(records: list[dict], default_year: int = 2026) -> pd.DataFrame:
     rows = []
     for sheet_row, record in enumerate(records, start=2):
