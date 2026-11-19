@@ -441,10 +441,14 @@ def withdrawal_kind(category, description, nature):
     if description in {"retirada socios", "retirada de socios"}:
         return "pro_labore"
     # The recurring name used by MRC includes "ADICIONAIS", but the whole payment is profit.
-    if "lucro" in description or "lucro" in nature:
-        return "lucros"
-    if category == "retirada adicional" or "adiciona" in description:
+    if category == "retirada adicional":
         return "adicional"
+    if "lucro" in description:
+        return "lucros"
+    if "adiciona" in description:
+        return "adicional"
+    if "lucro" in nature:
+        return "lucros"
     if category == "retirada" or is_profit_withdrawal_nature(nature):
         return "lucros"
     return ""
