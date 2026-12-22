@@ -1204,17 +1204,26 @@ with tab_summary:
         summary_income = float(summary_projection["receitas"].sum())
         summary_expense = float(summary_projection["despesas"].sum())
         summary_withdrawals = float(summary_projection["retiradas"].sum())
-        # Use December's reserve for the horizon year, consistently with the annual reserve model.
+        # The main forecast uses the current-year reserve; future growth is shown separately.
         try:
-            horizon_caution = caution_projected_balance(horizon_end.year)
+            current_caution = caution_projected_balance(today.year)
         except Exception:
-            horizon_caution = float(parameters["caucoes_protegidas"])
-            st.warning("Cauções indisponíveis. A projeção usa a última reserva salva.")
+            current_caution = float(parameters["caucoes_protegidas"])
+            st.warning("Cauções indisponíveis. A reserva atual usa o último valor salvo.")
+        caution_growth = None
+        try:
+            horizon_caution = (
+                current_caution if horizon_end.year == today.year
+                else caution_projected_balance(horizon_end.year)
+            )
+            caution_growth = horizon_caution - current_caution
+        except Exception:
+            st.warning("Não foi possível estimar a variação futura das cauções. Tente novamente mais tarde.")
         summary_partner_liability = partner_settlement_projection_balance(
             partner_records, horizon_end.strftime("%m/%Y"),
         )
         summary_property_liability = property_reservation_balance(property_reservation_records)
-        summary_protected = horizon_caution + parameters["reserva_mrc"] + interest_reserve
+        summary_protected = current_caution + parameters["reserva_mrc"] + interest_reserve
         summary_liabilities = distribution_liabilities + summary_partner_liability + summary_property_liability
         summary_surplus = distributable_balance(
             float(summary_projection.iloc[-1]["saldo_projetado"]), summary_protected, summary_liabilities,
@@ -1226,9 +1235,9 @@ with tab_summary:
             "Preencha o Forecast de todo o período para avaliar a sobra projetada."
         )
         st.caption(
-            f"Reservas protegidas: {format_brl(summary_protected)}. "
+            f"Reservas atuais protegidas: {format_brl(summary_protected)}. "
             f"Obrigações e acertos: {format_brl(summary_liabilities)}. "
-            f"A reserva de cauções considera dezembro de {horizon_end.year}."
+            f"A base das cauções considera dezembro de {today.year}. O crescimento futuro aparece separado abaixo."
         )
         undated = open_df[open_df["vencimento"].isna() & open_df["competencia"].isna()] if not open_df.empty else open_df
         if not undated.empty:
@@ -1249,6 +1258,23 @@ with tab_summary:
         f"Sobra / falta até {horizon_end:%m/%Y}" if continuous_mode else "Sobra / falta projetada",
         format_brl(summary_surplus),
     )
+    if continuous_mode:
+        st.subheader("Reserva de cauções e crescimento previsto")
+        reserve_now_column, reserve_growth_column, reserve_result_column = st.columns(3)
+        reserve_now_column.metric(f"Reserva de cauções atual ({today.year})", format_brl(current_caution))
+        reserve_growth_column.metric(
+            f"Variação prevista das cauções até {horizon_end:%m/%Y}",
+            format_brl(caution_growth) if caution_growth is not None else "Indisponível",
+        )
+        reserve_result_column.metric(
+            "Sobra / falta após a variação das cauções",
+            format_brl(summary_surplus - caution_growth) if caution_growth is not None else "Indisponível",
+        )
+        st.caption(
+            "O cartão principal usa as reservas atuais. A variação acima compara a reserva do ano corrente "
+            "com a projeção de dezembro do ano final escolhido. Na virada do calendário, a reserva do novo ano "
+            "passa automaticamente a integrar a base do cartão principal."
+        )
     if (continuous_mode or is_current_year) and abs(summary_partner_liability) > 0.005:
         direction = "reduz" if summary_partner_liability > 0 else "aumenta"
         st.caption(

@@ -41,7 +41,7 @@ O fluxo mensal segue o vencimento do lançamento. Se o vencimento estiver vazio,
 
 Quando uma receita ou despesa futura for antecipada, registre a baixa integral ou parcial no lançamento de origem e atualize o saldo bancário conforme o extrato. A projeção soma apenas a parcela ainda pendente. Na virada do ano, o saldo bancário atualizado passa a representar os movimentos já ocorridos e o horizonte inicia no novo mês.
 
-O cartão de sobra ou falta desconta reservas e obrigações uma vez no final do horizonte. A reserva das cauções considera a projeção de dezembro do ano final escolhido. O gráfico mostra o saldo bancário projetado antes dessas deduções. Revise o Forecast de todo o período e os ajustes manuais previamente usados para compensar antecipações.
+O cartão principal de sobra ou falta desconta as reservas atuais e as obrigações uma vez. A base das cauções considera a projeção de dezembro do ano corrente. A seção **Reserva de cauções e crescimento previsto** mostra separadamente a variação até dezembro do ano final escolhido e a sobra ou falta após essa variação. Na virada do calendário, a reserva do novo ano é incorporada automaticamente à base. O gráfico mostra o saldo bancário projetado antes dessas deduções. Revise o Forecast de todo o período e os ajustes manuais previamente usados para compensar antecipações.
 
 ## Novo lançamento
 
