@@ -1260,16 +1260,26 @@ with tab_summary:
     )
     if continuous_mode:
         st.subheader("Reserva de cauções e crescimento previsto")
+        unprotected_caution_growth = (
+            max(round(caution_growth - interest_reserve, 2), 0.0)
+            if caution_growth is not None else None
+        )
         reserve_now_column, reserve_growth_column, reserve_result_column = st.columns(3)
         reserve_now_column.metric(f"Reserva de cauções atual ({today.year})", format_brl(current_caution))
         reserve_growth_column.metric(
-            f"Variação prevista das cauções até {horizon_end:%m/%Y}",
-            format_brl(caution_growth) if caution_growth is not None else "Indisponível",
+            f"Falta proteger para as cauções até {horizon_end:%m/%Y}",
+            format_brl(unprotected_caution_growth) if unprotected_caution_growth is not None else "Indisponível",
         )
         reserve_result_column.metric(
-            "Sobra / falta após a variação das cauções",
-            format_brl(summary_surplus - caution_growth) if caution_growth is not None else "Indisponível",
+            "Sobra / falta após completar a proteção das cauções",
+            format_brl(summary_surplus - unprotected_caution_growth) if unprotected_caution_growth is not None else "Indisponível",
         )
+        if caution_growth is not None:
+            st.caption(
+                f"Variação prevista das cauções: {format_brl(caution_growth)}. "
+                f"Reserva de juros já protegida nos Saldos: {format_brl(interest_reserve)}. "
+                "O ajuste adicional considera somente o valor que ainda falta proteger."
+            )
         st.caption(
             "O cartão principal usa as reservas atuais. A variação acima compara a reserva do ano corrente "
             "com a projeção de dezembro do ano final escolhido. Na virada do calendário, a reserva do novo ano "
