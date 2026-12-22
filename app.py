@@ -1171,7 +1171,7 @@ withdrawal_month_limit = today.month if selected_year == today.year else (12 if 
 withdrawal_totals = withdrawal_summary(withdrawals, selected_year, withdrawal_month_limit, partner_count=2)
 
 with tab_summary:
-    projection_mode = st.radio(
+    projection_mode = st.sidebar.radio(
         "Horizonte da projeção",
         ["Projeção contínua", "Ano selecionado"],
         index=0 if selected_year >= today.year else 1,
@@ -1193,7 +1193,7 @@ with tab_summary:
             pd.Timestamp(max(default_year, max(available_years)), 12, 1), freq="MS",
         ))
         default_end = pd.Timestamp(default_year, 12, 1)
-        horizon_end = st.selectbox(
+        horizon_end = st.sidebar.selectbox(
             "Projetar até", horizon_months,
             index=horizon_months.index(default_end),
             format_func=lambda value: f"{MESES[value.month].title()}/{value.year}",
