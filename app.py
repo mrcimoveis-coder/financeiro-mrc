@@ -52,6 +52,7 @@ from finance_core import (
     partner_settlement_projection_balance,
     property_reservation_balance,
     projection,
+    continuous_projection,
     realization_tracking,
     safe_day,
     settlement_amount,
@@ -1170,24 +1171,96 @@ withdrawal_month_limit = today.month if selected_year == today.year else (12 if 
 withdrawal_totals = withdrawal_summary(withdrawals, selected_year, withdrawal_month_limit, partner_count=2)
 
 with tab_summary:
+    projection_mode = st.radio(
+        "Horizonte da projeção",
+        ["Projeção contínua", "Ano selecionado"],
+        index=0 if selected_year >= today.year else 1,
+        horizontal=True, key="summary_projection_mode",
+    )
+    continuous_mode = projection_mode == "Projeção contínua"
+    summary_projection = projected[projected["aplicavel"]].copy()
+    summary_base = projection_base
+    summary_surplus = distributable
+    summary_income = pending_income
+    summary_expense = pending_expense
+    summary_withdrawals = pending_withdrawals
+    summary_partner_liability = partner_settlement_liability
+    summary_property_liability = property_reservation_liability
+    if continuous_mode:
+        default_year = max(selected_year, today.year + (today.month == 12))
+        horizon_months = list(pd.date_range(
+            pd.Timestamp(today.year, today.month, 1),
+            pd.Timestamp(max(default_year, max(available_years)), 12, 1), freq="MS",
+        ))
+        default_end = pd.Timestamp(default_year, 12, 1)
+        horizon_end = st.selectbox(
+            "Projetar até", horizon_months,
+            index=horizon_months.index(default_end),
+            format_func=lambda value: f"{MESES[value.month].title()}/{value.year}",
+            key=f"summary_horizon_{selected_year}_{today.year}_{today.month}",
+        )
+        summary_projection = continuous_projection(launches, bank_balance, today, horizon_end.date())
+        summary_base = bank_balance
+        summary_income = float(summary_projection["receitas"].sum())
+        summary_expense = float(summary_projection["despesas"].sum())
+        summary_withdrawals = float(summary_projection["retiradas"].sum())
+        # Use December's reserve for the horizon year, consistently with the annual reserve model.
+        try:
+            horizon_caution = caution_projected_balance(horizon_end.year)
+        except Exception:
+            horizon_caution = float(parameters["caucoes_protegidas"])
+            st.warning("Cauções indisponíveis. A projeção usa a última reserva salva.")
+        summary_partner_liability = partner_settlement_projection_balance(
+            partner_records, horizon_end.strftime("%m/%Y"),
+        )
+        summary_property_liability = property_reservation_balance(property_reservation_records)
+        summary_protected = horizon_caution + parameters["reserva_mrc"] + interest_reserve
+        summary_liabilities = distribution_liabilities + summary_partner_liability + summary_property_liability
+        summary_surplus = distributable_balance(
+            float(summary_projection.iloc[-1]["saldo_projetado"]), summary_protected, summary_liabilities,
+        )
+        st.caption(
+            f"Saldo bancário atual e valores ainda abertos até {horizon_end:%m/%Y}. "
+            "Pendências vencidas do Forecast entram no primeiro mês. "
+            "O mês do fluxo segue o vencimento, usando a competência quando o vencimento estiver vazio. "
+            "Preencha o Forecast de todo o período para avaliar a sobra projetada."
+        )
+        st.caption(
+            f"Reservas protegidas: {format_brl(summary_protected)}. "
+            f"Obrigações e acertos: {format_brl(summary_liabilities)}. "
+            f"A reserva de cauções considera dezembro de {horizon_end.year}."
+        )
+        undated = open_df[open_df["vencimento"].isna() & open_df["competencia"].isna()] if not open_df.empty else open_df
+        if not undated.empty:
+            st.warning(f"{len(undated)} lançamento(s) aberto(s) sem data precisam de correção para entrar na projeção.")
+        if not launches.empty:
+            horizon_forecast = launches.loc[
+                launches["competencia"].dt.year.eq(horizon_end.year)
+                | launches["vencimento"].dt.year.eq(horizon_end.year)
+            ]
+            if horizon_forecast.empty:
+                st.warning(f"Ainda não há lançamentos cadastrados para {horizon_end.year}. Complete o Forecast para avaliar esse horizonte.")
     c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Saldos atualizados" if is_current_year else "Saldo base do forecast", format_brl(projection_base))
-    c2.metric("Receitas pendentes", format_brl(pending_income))
-    c3.metric("Despesas pendentes", format_brl(pending_expense))
-    c4.metric("Retiradas pendentes", format_brl(pending_withdrawals))
-    c5.metric("Sobra / falta projetada", format_brl(distributable))
-    if is_current_year and abs(partner_settlement_liability) > 0.005:
-        direction = "reduz" if partner_settlement_liability > 0 else "aumenta"
+    c1.metric("Saldos atualizados" if continuous_mode or is_current_year else "Saldo base do forecast", format_brl(summary_base))
+    c2.metric("Receitas pendentes", format_brl(summary_income))
+    c3.metric("Despesas pendentes", format_brl(summary_expense))
+    c4.metric("Retiradas pendentes", format_brl(summary_withdrawals))
+    c5.metric(
+        f"Sobra / falta até {horizon_end:%m/%Y}" if continuous_mode else "Sobra / falta projetada",
+        format_brl(summary_surplus),
+    )
+    if (continuous_mode or is_current_year) and abs(summary_partner_liability) > 0.005:
+        direction = "reduz" if summary_partner_liability > 0 else "aumenta"
         st.caption(
             "Acertos particulares pendentes de Marcio e Marcelo: "
-            f"{format_brl(partner_settlement_liability)} — este saldo {direction} a sobra projetada."
+            f"{format_brl(summary_partner_liability)} — este saldo {direction} a sobra projetada."
         )
-    if is_current_year and property_reservation_liability > 0.005:
+    if (continuous_mode or is_current_year) and summary_property_liability > 0.005:
         st.caption(
             "Reservas ativas recebidas de pretendentes: "
-            f"{format_brl(property_reservation_liability)} — este saldo reduz a sobra projetada."
+            f"{format_brl(summary_property_liability)} — este saldo reduz a sobra projetada."
         )
-    if not is_current_year:
+    if not continuous_mode and not is_current_year:
         st.info(
             f"{selected_year} está separado do ano corrente. O saldo base permanece zerado até {selected_year} "
             "se tornar o ano atual; lançamentos desse ano não alteram os cálculos do ano corrente."
@@ -1338,8 +1411,8 @@ with tab_summary:
     st.caption("O detalhamento completo continua disponível na aba Histórico.")
 
     st.markdown('<div class="status-note">Ao quitar um lançamento, ele deixa de afetar a projeção. O valor realizado fica apenas no histórico, pois o débito ou crédito já estará refletido no saldo bancário atualizado.</div>', unsafe_allow_html=True)
-    st.subheader(f"Valores que ainda faltam em {selected_year}")
-    remaining_view = projected[projected["aplicavel"]][
+    st.subheader(f"Valores que ainda faltam até {horizon_end:%m/%Y}" if continuous_mode else f"Valores que ainda faltam em {selected_year}")
+    remaining_view = summary_projection[
         ["mes", "receitas", "despesas", "retiradas", "movimento_caixa"]
     ].rename(
         columns={
@@ -1364,6 +1437,18 @@ with tab_summary:
         display_money_table(
             remaining_view,
             ["Receitas a receber", "Despesas a pagar", "Retiradas de lucros", "Movimento no caixa"],
+        )
+
+    if continuous_mode:
+        st.subheader("Evolução do saldo bancário projetado")
+        st.line_chart(summary_projection.set_index("competencia")[["saldo_projetado"]])
+        display_money_table(
+            summary_projection[["mes", "receitas", "despesas", "retiradas", "movimento_caixa", "saldo_projetado"]].rename(columns={
+                "mes": "Mês", "receitas": "Receitas pendentes", "despesas": "Despesas pendentes",
+                "retiradas": "Retiradas pendentes", "movimento_caixa": "Movimento no caixa",
+                "saldo_projetado": "Saldo bancário projetado",
+            }),
+            ["Receitas pendentes", "Despesas pendentes", "Retiradas pendentes", "Movimento no caixa", "Saldo bancário projetado"],
         )
 
 with tab_pending:

@@ -33,6 +33,16 @@ Use **Resumo** para consultar os saldos, a projeção e as metas do ano selecion
 
 As retiradas aparecem separadas na leitura do resultado. Na projeção mensal, o resultado operacional considera receitas e despesas operacionais conforme a classificação por natureza usada pelo aplicativo. O movimento de caixa previsto também considera as retiradas programadas. A aba **Retiradas** registra a série histórica dos valores por sócio.
 
+### Projeção contínua entre anos
+
+No Resumo, escolha **Projeção contínua** e selecione **Projetar até**. O saldo parte das contas atualizadas e soma os valores ainda abertos até o mês escolhido, incluindo os anos seguintes. Em dezembro, o horizonte inicial vai até dezembro do ano seguinte. Você pode escolher um mês mais próximo para acompanhar a virada. A opção **Ano selecionado** oferece a consulta anual.
+
+O fluxo mensal segue o vencimento do lançamento. Se o vencimento estiver vazio, usa a competência. Pendências vencidas do Forecast entram no primeiro mês da projeção. A competência continua identificando o mês de referência dos relatórios e das séries.
+
+Quando uma receita ou despesa futura for antecipada, registre a baixa integral ou parcial no lançamento de origem e atualize o saldo bancário conforme o extrato. A projeção soma apenas a parcela ainda pendente. Na virada do ano, o saldo bancário atualizado passa a representar os movimentos já ocorridos e o horizonte inicia no novo mês.
+
+O cartão de sobra ou falta desconta reservas e obrigações uma vez no final do horizonte. A reserva das cauções considera a projeção de dezembro do ano final escolhido. O gráfico mostra o saldo bancário projetado antes dessas deduções. Revise o Forecast de todo o período e os ajustes manuais previamente usados para compensar antecipações.
+
 ## Novo lançamento
 
 1. Escolha **Receita** ou **Despesa** e descreva o lançamento.

@@ -871,3 +871,35 @@ def safe_day(value: int) -> int:
 def clean_key(value: str) -> str:
     return re.sub(r"[^a-z0-9_]+", "_", str(value).strip().lower()).strip("_")
 
+
+
+def continuous_projection(launches: pd.DataFrame, bank_balance: float, start: date, end: date) -> pd.DataFrame:
+    """Project outstanding cash movements by due month, carrying overdue items into the first month."""
+    first_month = pd.Timestamp(start.year, start.month, 1)
+    last_month = pd.Timestamp(end.year, end.month, 1)
+    if last_month < first_month:
+        raise ValueError("O horizonte deve terminar no mês atual ou depois.")
+    result = pd.DataFrame({"competencia": pd.date_range(first_month, last_month, freq="MS")})
+    opened = open_launches(launches)
+    grouped = pd.DataFrame(columns=["competencia", "receitas", "despesas", "retiradas"])
+    if not opened.empty:
+        cash_dates = opened["vencimento"].fillna(opened["competencia"])
+        opened = opened.assign(competencia=cash_dates.dt.to_period("M").dt.to_timestamp())
+        opened = opened.loc[opened["competencia"].notna() & opened["competencia"].le(last_month)].copy()
+        opened["competencia"] = opened["competencia"].clip(lower=first_month)
+        opened["grupo_fluxo"] = "despesas"
+        opened.loc[opened["tipo"].eq("Receita"), "grupo_fluxo"] = "receitas"
+        opened.loc[
+            opened["tipo"].eq("Despesa") & opened["natureza"].map(is_profit_withdrawal_nature).astype(bool),
+            "grupo_fluxo",
+        ] = "retiradas"
+        grouped = opened.groupby(["competencia", "grupo_fluxo"])["pendente"].sum().unstack(fill_value=0).reset_index()
+    result = result.merge(grouped, on="competencia", how="left")
+    for column in ("receitas", "despesas", "retiradas"):
+        if column not in result:
+            result[column] = 0.0
+        result[column] = pd.to_numeric(result[column], errors="coerce").fillna(0.0)
+    result["movimento_caixa"] = result["receitas"] - result["despesas"] - result["retiradas"]
+    result["saldo_projetado"] = float(bank_balance) + result["movimento_caixa"].cumsum()
+    result["mes"] = result["competencia"].dt.strftime("%m/%Y")
+    return result
