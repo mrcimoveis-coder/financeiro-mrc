@@ -7,6 +7,7 @@ import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import gspread
 import pandas as pd
@@ -1115,9 +1116,19 @@ with st.sidebar:
 st.title("💰 Previsão financeira — MRC Imóveis")
 st.caption("O saldo bancário representa o que já aconteceu. Somente receitas e despesas ainda abertas alteram a projeção futura.")
 
-tab_summary, tab_pending, tab_launch, tab_forecast, tab_works, tab_sales, tab_withdrawals, tab_balances, tab_history, tab_adjustments, tab_settings, tab_analysis = st.tabs(
-    ["Resumo", "Pendências", "Novo lançamento", "Forecast", "Obras", "Vendas", "Retiradas", "Saldos", "Histórico", "Acertos", "Configurações", "Receitas e Despesas"]
+tab_summary, tab_pending, tab_launch, tab_forecast, tab_works, tab_sales, tab_withdrawals, tab_balances, tab_history, tab_adjustments, tab_settings, tab_analysis, tab_manual = st.tabs(
+    ["Resumo", "Pendências", "Novo lançamento", "Forecast", "Obras", "Vendas", "Retiradas", "Saldos", "Histórico", "Acertos", "Configurações", "Receitas e Despesas", "Manual"]
 )
+
+with tab_manual:
+    st.caption("Consulte as orientações do Financeiro, incluindo projeção contínua, reservas de cauções e virada do ano.")
+    try:
+        manual_content = Path(__file__).with_name("README.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        st.warning("Não foi possível carregar o manual nesta publicação.")
+        st.markdown("[Abrir manual no GitHub](https://github.com/mrcimoveis-coder/financeiro-mrc/blob/main/README.md)")
+    else:
+        st.markdown(manual_content)
 
 monthly = monthly_forecast(launches, selected_year)
 sales_monthly = monthly_sales_summary(sales, selected_year)
