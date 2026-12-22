@@ -2,7 +2,7 @@
 
 O Financeiro MRC acompanha receitas, despesas, obrigações e disponibilidades da empresa. Acesse o módulo pelo portal da intranet, entre com seu usuário e confira o ano selecionado antes de consultar ou alterar dados. O aplicativo registra as informações no Google Sheets `Financeiro_MRC`.
 
-**Escopo desta revisão.** O manual cobre a operação da versão de referência `c22be85` e, na seção [Painel e categorias](#painel-e-categorias), descreve as mudanças do PR #1. Use essa seção quando a aba **Receitas e Despesas** estiver disponível no Streamlit.
+**Escopo desta revisão.** Instruções conferidas com a revisão `88368e4` do Financeiro MRC, incluindo a projeção contínua entre anos e o abatimento da reserva de juros já formada.
 
 ## Rotina de trabalho
 
@@ -10,7 +10,7 @@ O Financeiro MRC acompanha receitas, despesas, obrigações e disponibilidades d
 2. Em **Pendências**, informe os pagamentos e recebimentos conforme forem ocorrendo.
 3. Em **Saldos**, atualize o saldo real das contas após conferir os extratos.
 4. Em **Resumo**, acompanhe a sobra ou falta projetada, os valores ainda abertos e as metas do ano.
-5. Em **Histórico**, confira os valores realizados e corrija baixas quando necessário. Use **Receitas e Despesas**, quando disponível, para detalhar o peso de cada categoria.
+5. Em **Histórico**, confira os valores realizados e corrija baixas quando necessário. Use **Receitas e Despesas** para detalhar o peso de cada categoria.
 
 ### Como ler os valores
 
@@ -33,15 +33,75 @@ Use **Resumo** para consultar os saldos, a projeção e as metas do ano selecion
 
 As retiradas aparecem separadas na leitura do resultado. Na projeção mensal, o resultado operacional considera receitas e despesas operacionais conforme a classificação por natureza usada pelo aplicativo. O movimento de caixa previsto também considera as retiradas programadas. A aba **Retiradas** registra a série histórica dos valores por sócio.
 
-### Projeção contínua entre anos
+### Escolher o horizonte na barra lateral
 
-No Resumo, escolha **Projeção contínua** e selecione **Projetar até**. O saldo parte das contas atualizadas e soma os valores ainda abertos até o mês escolhido, incluindo os anos seguintes. Em dezembro, o horizonte inicial vai até dezembro do ano seguinte. Você pode escolher um mês mais próximo para acompanhar a virada. A opção **Ano selecionado** oferece a consulta anual.
+Na barra lateral, abaixo de **Sair**, use **Horizonte da projeção** para escolher **Projeção contínua** ou **Ano selecionado**.
 
-O fluxo mensal segue o vencimento do lançamento. Se o vencimento estiver vazio, usa a competência. Pendências vencidas do Forecast entram no primeiro mês da projeção. A competência continua identificando o mês de referência dos relatórios e das séries.
+| Opção | Leitura do resultado |
+| --- | --- |
+| Projeção contínua | Parte do saldo bancário atualizado e considera os valores ainda abertos do Forecast até o mês escolhido em **Projetar até**, atravessando os anos. |
+| Ano selecionado | Consulta anual vinculada a **Ano do forecast**. Um exercício futuro usa saldo-base zero e mostra o movimento previsto daquele exercício. |
 
-Quando uma receita ou despesa futura for antecipada, registre a baixa integral ou parcial no lançamento de origem e atualize o saldo bancário conforme o extrato. A projeção soma apenas a parcela ainda pendente. Na virada do ano, o saldo bancário atualizado passa a representar os movimentos já ocorridos e o horizonte inicia no novo mês.
+Em dezembro, a projeção contínua abre inicialmente até dezembro do ano seguinte. Você pode escolher janeiro para acompanhar somente a passagem de ano ou outro mês para ampliar o planejamento. O cartão identifica o término como **Sobra / falta até MM/AAAA**.
 
-O cartão principal de sobra ou falta desconta as reservas atuais e as obrigações uma vez. A base das cauções considera a projeção de dezembro do ano corrente. A seção **Reserva de cauções e crescimento previsto** calcula quanto falta proteger até dezembro do ano final escolhido, abatendo a reserva de juros já informada nos Saldos. O cartão de sobra ou falta após completar a proteção desconta somente essa diferença, limitada a zero quando a reserva existente já cobre o aumento. A legenda discrimina a variação prevista e o valor já reservado. Na virada do calendário, a reserva do novo ano é incorporada automaticamente à base. O gráfico mostra o saldo bancário projetado antes dessas deduções. Revise o Forecast de todo o período e os ajustes manuais previamente usados para compensar antecipações.
+Para entender o efeito de uma alteração em 2027 enquanto ainda estiver em 2026, escolha um horizonte que inclua o vencimento alterado. Confira o Forecast de todo o período, incluindo receitas, despesas e retiradas. A projeção usa as previsões cadastradas e pode ficar incompleta quando faltarem ocorrências.
+
+### Como a projeção contínua calcula o caixa
+
+O cálculo começa no saldo bancário atualizado e acrescenta os recebimentos pendentes, deduzindo despesas e retiradas pendentes até o horizonte. O fluxo mensal segue o **Vencimento**. Quando ele estiver vazio, usa a **Competência**. Pendências vencidas do Forecast entram no primeiro mês da projeção. A competência continua identificando o mês de referência dos relatórios e das séries.
+
+A tabela **Valores que ainda faltam até MM/AAAA** mostra os movimentos do período. A tabela e o gráfico **Evolução do saldo bancário projetado** mostram o saldo bancário antes das deduções de reservas e obrigações. O cartão de sobra ou falta já desconta as reservas atuais e os ajustes aplicáveis. Consulte as legendas para conferir os totais protegidos e os acertos.
+
+A projeção contínua consulta os lançamentos do Forecast. Os controles próprios de Obras, Acertos e reservas entram pelos ajustes já previstos pelo aplicativo. Confira cada registro na sua origem quando investigar uma diferença.
+
+### Registrar antecipações
+
+Para uma receita ou despesa futura paga ou recebida antecipadamente, abra o lançamento de origem e registre a baixa integral ou parcial. Preserve a competência que identifica a obrigação ou receita e confira o vencimento de qualquer parcela ainda pendente. Atualize **Saldos** de acordo com o extrato.
+
+Exemplo. Uma despesa de janeiro de R$ 1.000 foi paga integralmente em dezembro. A posição bancária atualizada já reflete essa saída e a baixa zera a parcela pendente. Se apenas R$ 400 foram pagos, informe R$ 400 no realizado acumulado. A projeção considera os R$ 600 restantes.
+
+Revise individualmente as compensações que tenham sido criadas anteriormente em **Saldos** para representar antecipações. Confira sua finalidade e o lançamento original antes de ajustar o valor.
+
+### Entender a reserva das cauções
+
+A base de cauções do cartão principal considera a projeção de dezembro do **ano corrente** fornecida pela Gestão de Cauções. Essa é a referência chamada **Reserva de cauções atual** na tela. A **Reserva protegida de juros de cauções**, informada manualmente em **Saldos**, também integra as reservas protegidas do cartão principal.
+
+A seção **Reserva de cauções e crescimento previsto** mostra o valor complementar que falta reservar.
+
+| Campo | Como interpretar |
+| --- | --- |
+| Reserva de cauções atual | Referência de dezembro do ano corrente, obtida na Gestão de Cauções. |
+| Variação prevista das cauções | Diferença entre a projeção de dezembro do ano final escolhido e a referência de dezembro do ano corrente. Aparece na legenda. |
+| Reserva de juros já protegida nos Saldos | Valor que você já separou para cobrir essa variação. Aparece na legenda e já está deduzido no cartão principal. |
+| Falta proteger para as cauções até MM/AAAA | Variação prevista menos a reserva de juros já formada, com resultado mínimo de zero. |
+| Sobra / falta após completar a proteção das cauções | Sobra ou falta principal menos o valor complementar que ainda falta proteger. |
+
+Exemplo de conferência. Para uma variação prevista de **R$ 45.154,20** e uma reserva de juros de **R$ 45.000,00** já formada, o complemento é **R$ 154,20**. Se o cartão principal indicar falta de R$ 1.371,51, o resultado após completar a proteção será falta de R$ 1.525,71. Esses valores ilustram a fórmula e mudam conforme a base e o Forecast.
+
+Quando a reserva formada já cobre o crescimento, **Falta proteger** mostra zero. Se a consulta da projeção futura estiver indisponível, a estimativa complementar aparece como **Indisponível**. Na falha da consulta da reserva atual, a tela informa o uso do último valor salvo.
+
+A comparação das cauções usa dezembro do ano final escolhido, inclusive quando **Projetar até** terminar em outro mês daquele ano. Os acertos particulares são apurados até o mês do horizonte e as reservas ativas de imóveis também reduzem a sobra.
+
+### Proceder na virada do ano
+
+**Antes do fechamento de dezembro**
+
+1. Prepare o Forecast do próximo ano e confira valores, vencimentos, receitas, despesas e retiradas.
+2. Registre os pagamentos e recebimentos ocorridos, incluindo antecipações de lançamentos futuros.
+3. Atualize os saldos bancários pelo extrato e confira as pendências vencidas.
+4. Na projeção contínua, escolha o mês final desejado e confira a reserva de cauções, o valor já protegido e quanto ainda falta proteger.
+
+**Ao entrar em janeiro**
+
+1. Confira o ano corrente e o horizonte mostrado na barra lateral. A projeção contínua passa a começar no novo mês e usa o saldo bancário atualizado.
+2. Confirme que a integração com a Gestão de Cauções está funcionando e que **Reserva de cauções atual** passou a indicar o novo ano. Se a tela avisar que usa o último valor salvo, confira a sincronização antes de ajustar a reserva de juros.
+3. Concilie a reserva de juros acumulada para a virada com o aumento incorporado à nova base das cauções. Ajuste manualmente em **Saldos** a parcela que foi absorvida. Quando todo o valor formado se destinava à virada recém-concluída e já estiver incorporado, zere esse campo.
+4. Comece a informar no mesmo campo a proteção formada para o próximo fechamento. Em janeiro de 2027, a nova formação será para dezembro de 2027.
+5. Confira novamente os cartões principal e complementar. As pendências do Forecast continuam acompanhadas e os lançamentos quitados permanecem no histórico.
+
+**A base anual das cauções muda automaticamente com o calendário. O saldo manual da reserva de juros precisa ser conciliado e ajustado por você.** O ajuste deve acompanhar a incorporação da reserva à nova base. Uma eventual sobra da reserva formada precisa ser conferida nessa conciliação.
+
+Para o exemplo da passagem de 2026 para 2027, a referência de cauções passa de dezembro de 2026 para dezembro de 2027. Com o horizonte mantido em dezembro de 2027, o crescimento separado é zero. Ao ampliar o horizonte para 2028, a tela passa a calcular o crescimento de 2027 para 2028 e abate a nova reserva de juros já formada.
 
 ## Novo lançamento
 
@@ -79,8 +139,6 @@ Em **Preparar forecast**, revise as sugestões geradas a partir do ano de refer�
 
 ## Painel e categorias
 
-*Recursos documentados no PR #1, com publicação no Streamlit a confirmar.*
-
 ### Consultar o painel
 
 1. Selecione o ano e abra **Receitas e Despesas**.
@@ -106,7 +164,7 @@ O **Tipo** identifica se o lançamento é receita ou despesa. A **Categoria** id
 
 No Forecast, abra **Sugestões para classificar séries existentes**. A lista mostra a descrição, a categoria atual e a sugestão, quando houver. Selecione a categoria na matriz e salve para aplicá-la à série representada. Por exemplo, confira se **Telefone Net** corresponde a **INTERNET E TELEFONIA** e se **Superlogica - Software** corresponde a **GESTÃO - TI**.
 
-Categorias antigas sem correspondência no catálogo aparecem no painel como **A classificar**. A coluna **Categoria original** ajuda na conferência. Use **Histórico** para corrigir individualmente um lançamento baixado. Na versão documentada do PR, a importação inicial em **Configurações** grava a categoria do arquivo. Revise as categorias do arquivo antes da importação.
+Categorias antigas sem correspondência no catálogo aparecem no painel como **A classificar**. A coluna **Categoria original** ajuda na conferência. Use **Histórico** para corrigir individualmente um lançamento baixado. A importação inicial em **Configurações** grava a categoria do arquivo. Revise as categorias do arquivo antes da importação.
 
 ## Obras
 
@@ -172,10 +230,10 @@ usuario1 = "defina-uma-senha-nova"
 usuario2 = "defina-outra-senha-nova"
 ```
 
-Na inicialização, o sistema prepara as abas e os campos de que precisa na planilha. O PR #1 acrescenta a aba `Categorias_Financeiras`, usada para persistir as categorias cadastradas pela equipe.
+Na inicialização, o sistema prepara as abas e os campos de que precisa na planilha. A aba `Categorias_Financeiras` guarda as categorias cadastradas pela equipe.
 
 ## Referências
 
 - [Financeiro MRC na intranet](https://financeiro-mrc-mrcimoveis.streamlit.app/)
-- [Revisão de referência](https://github.com/mrcimoveis-coder/financeiro-mrc/commit/c22be859486746c8adfd07c7c4aab2a7c1a45f02)
+- [Código conferido nesta revisão](https://github.com/mrcimoveis-coder/financeiro-mrc/commit/88368e4a9b2d22adb8524ba7e8e0357cded6bf43)
 - [PR do painel e das categorias](https://github.com/mrcimoveis-coder/financeiro-mrc/pull/1)
